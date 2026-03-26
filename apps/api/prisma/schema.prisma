@@ -1,0 +1,299 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── User ───────────────────────────────────────────────────────────
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  passwordHash  String
+  username      String   @unique
+  prestigeLevel Int      @default(1)
+  prestigeXp    Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  teams       Team[]
+  dailyLogins DailyLogin[]
+  missions    UserMission[]
+}
+
+// ─── Season ─────────────────────────────────────────────────────────
+model Season {
+  id         String   @id @default(uuid())
+  year       Int      @unique
+  status     String   @default("active") // active | finished
+  currentDay Int      @default(1)
+  startedAt  DateTime @default(now())
+
+  leagues     League[]
+  tournaments Tournament[]
+}
+
+// ─── Region ─────────────────────────────────────────────────────────
+model Region {
+  id   String @id @default(uuid())
+  name String // LCK, LPL, CBLOL...
+  slug String @unique
+  tier String // major | minor
+
+  leagues League[]
+}
+
+// ─── League ─────────────────────────────────────────────────────────
+model League {
+  id       String @id @default(uuid())
+  seasonId String
+  regionId String
+  status   String @default("active") // active | finished
+
+  season Season @relation(fields: [seasonId], references: [id])
+  region Region @relation(fields: [regionId], references: [id])
+  teams  Team[]
+  splits Split[]
+
+  @@index([seasonId])
+  @@index([regionId])
+}
+
+// ─── Split ──────────────────────────────────────────────────────────
+model Split {
+  id       String @id @default(uuid())
+  leagueId String
+  number   Int // 1 | 2 | 3
+  status   String @default("scheduled") // scheduled | regular | playoffs | finished
+  startDay Int
+  endDay   Int
+
+  league  League  @relation(fields: [leagueId], references: [id])
+  matches Match[]
+
+  @@index([leagueId])
+}
+
+// ─── Match ──────────────────────────────────────────────────────────
+model Match {
+  id           String @id @default(uuid())
+  splitId      String
+  teamHomeId   String
+  teamAwayId   String
+  scoreHome    Int?
+  scoreAway    Int?
+  scheduledDay Int
+  status       String @default("scheduled") // scheduled | finished
+
+  split    Split            @relation(fields: [splitId], references: [id])
+  teamHome Team             @relation("HomeMatches", fields: [teamHomeId], references: [id])
+  teamAway Team             @relation("AwayMatches", fields: [teamAwayId], references: [id])
+  highlights MatchHighlight[]
+
+  @@index([splitId])
+  @@index([teamHomeId])
+  @@index([teamAwayId])
+  @@index([scheduledDay])
+}
+
+// ─── MatchHighlight ─────────────────────────────────────────────────
+model MatchHighlight {
+  id          String  @id @default(uuid())
+  matchId     String
+  phase       String // early | mid | late | negative
+  text        String
+  mvpPlayerId String?
+
+  match Match @relation(fields: [matchId], references: [id])
+
+  @@index([matchId])
+}
+
+// ─── Team ───────────────────────────────────────────────────────────
+model Team {
+  id             String  @id @default(uuid())
+  leagueId       String
+  userId         String?
+  name           String
+  isAi           Boolean @default(true)
+  budget         Int     @default(500000)
+  coins          Int     @default(1000)
+  fanBase        Int     @default(0)
+  gameStyle      String  @default("balanced") // aggressive | balanced | teamfight | splitpush
+  synergy        Float   @default(0.0) // 0–15
+  monthsTogether Int     @default(0)
+
+  league       League   @relation(fields: [leagueId], references: [id])
+  user         User?    @relation(fields: [userId], references: [id])
+  players      Player[]
+  homeMatches  Match[]  @relation("HomeMatches")
+  awayMatches  Match[]  @relation("AwayMatches")
+  transfers    Transfer[] @relation("SellingTeam")
+  acquisitions Transfer[] @relation("BuyingTeam")
+  tournamentEntries TournamentParticipant[]
+
+  @@index([leagueId])
+  @@index([userId])
+}
+
+// ─── Player ─────────────────────────────────────────────────────────
+model Player {
+  id                String  @id @default(uuid())
+  teamId            String?
+  nickname          String
+  realName          String?
+  nationality       String
+  position          String // top | jungle | mid | adc | support
+  secondaryPosition String?
+  age               Int
+  potential         String // C | B | A | S | S_PLUS
+
+  // Technical attributes (1–100)
+  earlyGame    Int @default(50)
+  midGame      Int @default(50)
+  lateGame     Int @default(50)
+  consistency  Int @default(50)
+  adaptation   Int @default(50)
+
+  // Mental attributes (1–100)
+  mentality     Int @default(50)
+  leadership    Int @default(50)
+  coachability  Int @default(50)
+  lanExperience Int @default(30)
+
+  // State (floating)
+  form    Int @default(5) // 1–10
+  morale  Int @default(7) // 1–10
+  fatigue Int @default(0) // 0–10
+  xp      Int @default(0)
+
+  isStarter        Boolean @default(true)
+  marketValue      Int     @default(100000)
+  contractEndsSplit Int?
+  isFreeAgent      Boolean @default(false)
+
+  team      Team?      @relation(fields: [teamId], references: [id])
+  transfers Transfer[]
+
+  @@index([teamId])
+  @@index([position])
+}
+
+// ─── Transfer ───────────────────────────────────────────────────────
+model Transfer {
+  id          String   @id @default(uuid())
+  playerId    String
+  fromTeamId  String?
+  toTeamId    String
+  fee         Int      @default(0)
+  type        String // direct | free_agent | loan
+  completedAt DateTime @default(now())
+
+  player   Player @relation(fields: [playerId], references: [id])
+  fromTeam Team?  @relation("SellingTeam", fields: [fromTeamId], references: [id])
+  toTeam   Team   @relation("BuyingTeam", fields: [toTeamId], references: [id])
+
+  @@index([playerId])
+}
+
+// ─── Tournament ─────────────────────────────────────────────────────
+model Tournament {
+  id          String @id @default(uuid())
+  seasonId    String
+  name        String // First Stand | MSI | Worlds | Regional Cup
+  type        String // international | regional_cup
+  status      String @default("scheduled") // scheduled | groups | playoffs | finished
+  splitNumber Int // 1 | 2 | 3
+  startDay    Int
+  endDay      Int
+
+  season       Season                  @relation(fields: [seasonId], references: [id])
+  participants TournamentParticipant[]
+  matches      TournamentMatch[]
+
+  @@index([seasonId])
+}
+
+// ─── TournamentParticipant ──────────────────────────────────────────
+model TournamentParticipant {
+  id            String @id @default(uuid())
+  tournamentId  String
+  teamId        String
+  regionSlug    String
+  seed          Int
+  finalPosition Int?
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id])
+  team       Team       @relation(fields: [teamId], references: [id])
+
+  @@index([tournamentId])
+}
+
+// ─── TournamentMatch ────────────────────────────────────────────────
+model TournamentMatch {
+  id           String @id @default(uuid())
+  tournamentId String
+  teamAId      String
+  teamBId      String
+  stage        String // groups | quarterfinals | semifinals | final
+  scoreA       Int?
+  scoreB       Int?
+  scheduledDay Int
+  status       String @default("scheduled") // scheduled | finished
+
+  tournament Tournament                 @relation(fields: [tournamentId], references: [id])
+  highlights TournamentMatchHighlight[]
+
+  @@index([tournamentId])
+  @@index([scheduledDay])
+}
+
+// ─── TournamentMatchHighlight ───────────────────────────────────────
+model TournamentMatchHighlight {
+  id      String @id @default(uuid())
+  matchId String
+  phase   String // early | mid | late | negative
+  text    String
+
+  match TournamentMatch @relation(fields: [matchId], references: [id])
+
+  @@index([matchId])
+}
+
+// ─── DailyLogin ─────────────────────────────────────────────────────
+model DailyLogin {
+  id        String   @id @default(uuid())
+  userId    String
+  streak    Int      @default(1)
+  lastLogin DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+// ─── Mission ────────────────────────────────────────────────────────
+model Mission {
+  id          String @id @default(uuid())
+  key         String @unique // win_2_matches | buy_player...
+  difficulty  String // easy | medium | hard
+  coinsReward Int
+
+  userMissions UserMission[]
+}
+
+// ─── UserMission ────────────────────────────────────────────────────
+model UserMission {
+  id         String   @id @default(uuid())
+  userId     String
+  missionId  String
+  status     String   @default("active") // active | completed | claimed
+  assignedAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id])
+  mission Mission @relation(fields: [missionId], references: [id])
+
+  @@index([userId])
+  @@index([missionId])
+}

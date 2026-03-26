@@ -1,0 +1,931 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "OESM — Open Esports Manager API",
+    "version": "0.1.0",
+    "description": "API do simulador de gerenciamento de esports"
+  },
+  "servers": [
+    { "url": "http://localhost:3000", "description": "Local" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      },
+      "ValidationError": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "string", "example": "VALIDATION_ERROR" },
+          "message": { "type": "string" },
+          "details": { "type": "array", "items": { "type": "object" } }
+        }
+      },
+      "UserBasic": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "email": { "type": "string", "format": "email" },
+          "username": { "type": "string" }
+        }
+      },
+      "TokenPair": {
+        "type": "object",
+        "properties": {
+          "accessToken": { "type": "string" },
+          "refreshToken": { "type": "string" }
+        }
+      },
+      "Player": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "nickname": { "type": "string" },
+          "nationality": { "type": "string" },
+          "position": { "type": "string", "enum": ["top", "jungle", "mid", "adc", "support"] },
+          "age": { "type": "integer" },
+          "potential": { "type": "string", "enum": ["C", "B", "A", "S", "S_PLUS"] },
+          "earlyGame": { "type": "integer" },
+          "midGame": { "type": "integer" },
+          "lateGame": { "type": "integer" },
+          "consistency": { "type": "integer" },
+          "adaptation": { "type": "integer" },
+          "mentality": { "type": "integer" },
+          "leadership": { "type": "integer" },
+          "coachability": { "type": "integer" },
+          "lanExperience": { "type": "integer" },
+          "form": { "type": "integer" },
+          "morale": { "type": "integer" },
+          "fatigue": { "type": "integer" },
+          "xp": { "type": "integer" },
+          "isStarter": { "type": "boolean" },
+          "marketValue": { "type": "integer" },
+          "isFreeAgent": { "type": "boolean" },
+          "overall": { "type": "number", "description": "Média de earlyGame, midGame, lateGame, consistency, adaptation" }
+        }
+      },
+      "TeamSummary": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "gameStyle": { "type": "string", "enum": ["aggressive", "balanced", "teamfight", "splitpush"] }
+        }
+      },
+      "Split": {
+        "type": "object",
+        "properties": {
+          "number": { "type": "integer" },
+          "status": { "type": "string", "enum": ["scheduled", "regular", "playoffs", "finished"] },
+          "startDay": { "type": "integer" },
+          "endDay": { "type": "integer" }
+        }
+      },
+      "Standing": {
+        "type": "object",
+        "properties": {
+          "teamId": { "type": "string", "format": "uuid" },
+          "teamName": { "type": "string" },
+          "wins": { "type": "integer" },
+          "losses": { "type": "integer" },
+          "winRate": { "type": "number" }
+        }
+      },
+      "Match": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "teamHome": { "$ref": "#/components/schemas/TeamSummary" },
+          "teamAway": { "$ref": "#/components/schemas/TeamSummary" },
+          "scoreHome": { "type": "integer", "nullable": true },
+          "scoreAway": { "type": "integer", "nullable": true },
+          "scheduledDay": { "type": "integer" },
+          "status": { "type": "string", "enum": ["scheduled", "finished"] }
+        }
+      },
+      "TournamentSummary": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "type": { "type": "string", "enum": ["international", "regional_cup"] },
+          "status": { "type": "string", "enum": ["scheduled", "groups", "playoffs", "finished"] },
+          "splitNumber": { "type": "integer" },
+          "startDay": { "type": "integer" },
+          "endDay": { "type": "integer" },
+          "participantCount": { "type": "integer" }
+        }
+      },
+      "TournamentParticipant": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "team": { "$ref": "#/components/schemas/TeamSummary" },
+          "regionSlug": { "type": "string" },
+          "seed": { "type": "integer" },
+          "finalPosition": { "type": "integer", "nullable": true }
+        }
+      },
+      "TournamentMatch": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "teamA": { "$ref": "#/components/schemas/TeamSummary" },
+          "teamB": { "$ref": "#/components/schemas/TeamSummary" },
+          "scoreA": { "type": "integer", "nullable": true },
+          "scoreB": { "type": "integer", "nullable": true },
+          "stage": { "type": "string", "enum": ["groups", "quarterfinals", "semifinals", "final"] },
+          "scheduledDay": { "type": "integer" },
+          "status": { "type": "string", "enum": ["scheduled", "finished"] },
+          "highlights": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "phase": { "type": "string" },
+                "text": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      "BracketMatch": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "teamA": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "name": { "type": "string" },
+              "regionSlug": { "type": "string" }
+            }
+          },
+          "teamB": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "name": { "type": "string" },
+              "regionSlug": { "type": "string" }
+            }
+          },
+          "scoreA": { "type": "integer", "nullable": true },
+          "scoreB": { "type": "integer", "nullable": true },
+          "stage": { "type": "string" },
+          "status": { "type": "string" }
+        }
+      }
+    }
+  },
+  "tags": [
+    { "name": "Auth", "description": "Registro, login e tokens" },
+    { "name": "Season", "description": "Temporada e avanço de dia" },
+    { "name": "League", "description": "Liga, standings e calendário" },
+    { "name": "Team", "description": "Time do jogador e times adversários" },
+    { "name": "Player", "description": "Jogadores e atributos" },
+    { "name": "Tournament", "description": "Torneios internacionais e Regional Cup" }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health check",
+        "tags": ["Health"],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "status": { "type": "string", "example": "ok" } }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "summary": "Registrar novo usuário",
+        "tags": ["Auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "username", "password"],
+                "properties": {
+                  "email": { "type": "string", "format": "email", "example": "jogador@oesm.dev" },
+                  "username": { "type": "string", "minLength": 3, "maxLength": 20, "example": "paulo" },
+                  "password": { "type": "string", "minLength": 6, "example": "123456" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Usuário criado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": { "$ref": "#/components/schemas/UserBasic" },
+                    "accessToken": { "type": "string" },
+                    "refreshToken": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "409": { "description": "Email ou username já existe" }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "summary": "Login",
+        "tags": ["Auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                  "email": { "type": "string", "format": "email" },
+                  "password": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login bem-sucedido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": { "type": "string", "format": "uuid" },
+                        "email": { "type": "string" },
+                        "username": { "type": "string" },
+                        "prestigeLevel": { "type": "integer" },
+                        "prestigeXp": { "type": "integer" }
+                      }
+                    },
+                    "accessToken": { "type": "string" },
+                    "refreshToken": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Credenciais inválidas" }
+        }
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "summary": "Renovar access token",
+        "tags": ["Auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["refreshToken"],
+                "properties": {
+                  "refreshToken": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tokens renovados",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TokenPair" }
+              }
+            }
+          },
+          "401": { "description": "Refresh token inválido" }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "summary": "Logout (revogar refresh token)",
+        "tags": ["Auth"],
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Logout realizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "success": { "type": "boolean", "example": true } }
+                }
+              }
+            }
+          },
+          "401": { "description": "Não autenticado" }
+        }
+      }
+    },
+    "/api/season/current": {
+      "get": {
+        "summary": "Temporada atual",
+        "tags": ["Season"],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Dados da temporada ativa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "year": { "type": "integer" },
+                    "currentDay": { "type": "integer" },
+                    "status": { "type": "string", "enum": ["active", "finished"] },
+                    "currentPhase": {
+                      "type": "string",
+                      "enum": [
+                        "setup", "split_1_regular", "split_1_playoffs", "first_stand",
+                        "break_1", "split_2_regular", "split_2_playoffs", "msi",
+                        "break_2", "split_3_regular", "split_3_playoffs", "worlds", "season_end"
+                      ]
+                    },
+                    "splits": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Split" }
+                    },
+                    "nextEvent": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "day": { "type": "integer" },
+                        "description": { "type": "string" }
+                      }
+                    },
+                    "matchesToday": { "type": "integer" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Não autenticado" },
+          "404": { "description": "Nenhuma temporada ativa" }
+        }
+      }
+    },
+    "/api/season/advance-day": {
+      "post": {
+        "summary": "Avançar um dia na temporada",
+        "description": "Enfileira o job advance-day e aguarda o resultado (até 30s). Processa splits, partidas, torneios, fadiga e fim de temporada.",
+        "tags": ["Season"],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Dia avançado com sucesso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "newDay": { "type": "integer" },
+                    "events": {
+                      "type": "array",
+                      "items": { "type": "string" },
+                      "example": [
+                        "Split 1 started — calendar generated",
+                        "5 matches queued for simulation",
+                        "Tournament \"First Stand\" created"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Não autenticado" }
+        }
+      }
+    },
+    "/api/leagues/active": {
+      "get": {
+        "summary": "Liga ativa da temporada",
+        "tags": ["League"],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Liga com splits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "name": { "type": "string" },
+                    "seasonId": { "type": "string", "format": "uuid" },
+                    "region": { "type": "object" },
+                    "splits": { "type": "array", "items": { "$ref": "#/components/schemas/Split" } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Não autenticado" },
+          "404": { "description": "Nenhuma liga/temporada ativa" }
+        }
+      }
+    },
+    "/api/leagues/{id}": {
+      "get": {
+        "summary": "Detalhes da liga",
+        "tags": ["League"],
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Liga com times e splits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "name": { "type": "string" },
+                    "seasonId": { "type": "string", "format": "uuid" },
+                    "region": { "type": "object" },
+                    "splits": { "type": "array", "items": { "$ref": "#/components/schemas/Split" } },
+                    "teams": { "type": "array", "items": { "$ref": "#/components/schemas/TeamSummary" } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Não autenticado" },
+          "404": { "description": "Liga não encontrada" }
+        }
+      }
+    },
+    "/api/leagues/{id}/standings/{splitNumber}": {
+      "get": {
+        "summary": "Standings do split",
+        "tags": ["League"],
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "splitNumber", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 3 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Classificação do split",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "split": {
+                      "type": "object",
+                      "properties": {
+                        "id": { "type": "string", "format": "uuid" },
+                        "number": { "type": "integer" },
+                        "status": { "type": "string" }
+                      }
+                    },
+                    "standings": { "type": "array", "items": { "$ref": "#/components/schemas/Standing" } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Não autenticado" },
+          "404": { "description": "Liga ou split não encontrado" }
+        }
+      }
+    },
+    "/api/leagues/{id}/schedule/{splitNumber}": {
+      "get": {
+        "summary": "Calendário de partidas do split",
+        "tags": ["League"],
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "splitNumber", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 3 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Partidas do split ordenadas por dia",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "split": {
+                      "type": "object",
+                      "properties": {
+                        "id": { "type": "string", "format": "uuid" },
+                        "number": { "type": "integer" },
+                        "status": { "type": "string" }
+                      }
+                    },
+                    "matches": { "type": "array", "items": { "$ref": "#/components/schemas/Match" } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Não autenticado" },
+          "404": { "description": "Liga ou split não encontrado" }
+        }
+      }
+    },
+    "/api/teams/mine": {
+      "get": {
+        "summary": "Meu time",
+        "tags": ["Team"],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Time do jogador com jogadores e liga",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "userId": { "type": "string", "format": "uuid" },
+                    "name": { "type": "string" },
+                    "gameStyle": { "type": "string" },
+                    "players": { "type": "array", "items": { "$ref": "#/components/schemas/Player" } },
+                    "league": { "type": "object" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Não autenticado" },
+          "404": { "description": "Jogador não tem time" }
+        }
+      }
+    },
+    "/api/teams/mine/style": {
+      "patch": {
+        "summary": "Alterar estilo de jogo do time",
+        "tags": ["Team"],
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["gameStyle"],
+                "properties": {
+                  "gameStyle": { "type": "string", "enum": ["aggressive", "balanced", "teamfight", "splitpush"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Time atualizado" },
+          "401": { "description": "Não autenticado" }
+        }
+      }
+    },
+    "/api/teams/mine/lineup": {
+      "patch": {
+        "summary": "Alterar titulares e reservas",
+        "tags": ["Team"],
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["starters", "subs"],
+                "properties": {
+                  "starters": {
+                    "type": "array",
+                    "items": { "type": "string", "format": "uuid" },
+                    "minItems": 5,
+                    "maxItems": 5,
+                    "description": "Exatamente 5 jogadores (1 por posição)"
+                  },
+                  "subs": {
+                    "type": "array",
+                    "items": { "type": "string", "format": "uuid" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Lineup atualizado",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Player" } }
+              }
+            }
+          },
+          "400": { "description": "Posições duplicadas ou jogador não pertence ao time" },
+          "401": { "description": "Não autenticado" }
+        }
+      }
+    },
+    "/api/teams/{id}": {
+      "get": {
+        "summary": "Detalhes de um time",
+        "tags": ["Team"],
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Time com jogadores titulares",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "name": { "type": "string" },
+                    "gameStyle": { "type": "string" },
+                    "league": { "type": "object" },
+                    "players": { "type": "array", "items": { "$ref": "#/components/schemas/Player" } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Não autenticado" },
+          "404": { "description": "Time não encontrado" }
+        }
+      }
+    },
+    "/api/teams/{id}/players": {
+      "get": {
+        "summary": "Jogadores de um time",
+        "tags": ["Team"],
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Todos os jogadores (titulares + reservas)",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Player" } }
+              }
+            }
+          },
+          "401": { "description": "Não autenticado" },
+          "404": { "description": "Time não encontrado" }
+        }
+      }
+    },
+    "/api/players": {
+      "get": {
+        "summary": "Listar jogadores com filtros",
+        "tags": ["Player"],
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "position", "in": "query", "schema": { "type": "string", "enum": ["top", "jungle", "mid", "adc", "support"] } },
+          { "name": "freeAgent", "in": "query", "schema": { "type": "boolean" } },
+          { "name": "minOverall", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100 } },
+          { "name": "maxOverall", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100 } },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista paginada de jogadores",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Player" } },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "page": { "type": "integer" },
+                        "limit": { "type": "integer" },
+                        "total": { "type": "integer" },
+                        "totalPages": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Não autenticado" }
+        }
+      }
+    },
+    "/api/players/{id}": {
+      "get": {
+        "summary": "Detalhes de um jogador",
+        "tags": ["Player"],
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Jogador com overall calculado e time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/Player" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "team": { "$ref": "#/components/schemas/TeamSummary" }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": { "description": "Não autenticado" },
+          "404": { "description": "Jogador não encontrado" }
+        }
+      }
+    },
+    "/api/tournaments": {
+      "get": {
+        "summary": "Listar torneios da temporada",
+        "tags": ["Tournament"],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Torneios ordenados por startDay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tournaments": { "type": "array", "items": { "$ref": "#/components/schemas/TournamentSummary" } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Não autenticado" }
+        }
+      }
+    },
+    "/api/tournaments/{id}": {
+      "get": {
+        "summary": "Detalhes do torneio com participantes",
+        "tags": ["Tournament"],
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Torneio com lista de participantes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "name": { "type": "string" },
+                    "type": { "type": "string" },
+                    "status": { "type": "string" },
+                    "splitNumber": { "type": "integer" },
+                    "startDay": { "type": "integer" },
+                    "endDay": { "type": "integer" },
+                    "participants": { "type": "array", "items": { "$ref": "#/components/schemas/TournamentParticipant" } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Não autenticado" },
+          "404": { "description": "Torneio não encontrado" }
+        }
+      }
+    },
+    "/api/tournaments/{id}/bracket": {
+      "get": {
+        "summary": "Bracket do torneio agrupado por fase",
+        "tags": ["Tournament"],
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bracket com partidas agrupadas por stage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tournamentId": { "type": "string", "format": "uuid" },
+                    "tournamentName": { "type": "string" },
+                    "stages": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": { "$ref": "#/components/schemas/BracketMatch" }
+                      },
+                      "example": {
+                        "groups": [],
+                        "semifinals": [],
+                        "final": []
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Não autenticado" },
+          "404": { "description": "Torneio não encontrado" }
+        }
+      }
+    },
+    "/api/tournaments/{id}/matches": {
+      "get": {
+        "summary": "Partidas do torneio com highlights",
+        "tags": ["Tournament"],
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Todas as partidas com highlights",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "matches": { "type": "array", "items": { "$ref": "#/components/schemas/TournamentMatch" } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Não autenticado" },
+          "404": { "description": "Torneio não encontrado" }
+        }
+      }
+    }
+  }
+}
