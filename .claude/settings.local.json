@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pip3 install:*)",
+      "Bash(pnpm --version)",
+      "Bash(npm install:*)",
+      "Bash(npx --workspace=apps/api prisma generate)",
+      "Bash(pg_isready)",
+      "Bash(docker --version)",
+      "Bash(docker compose:*)",
+      "Bash(npx prisma:*)",
+      "Bash(npm run:*)",
+      "Bash(npx tsx -e \":*)",
+      "Bash(find /home/paulo/www/projects/oesm -name vitest.config.* -o -name *.test.ts -o -name *.spec.ts)",
+      "Bash(find /home/paulo/www/projects/oesm -name vitest.config.*)",
+      "Bash(npm test:*)"
+    ]
+  }
+}
